@@ -1386,23 +1386,27 @@
 <script>
     // ===================== 本地存储 =====================
     function loadProgress() {
-        try {
-            const saved = localStorage.getItem('petSimProgress');
-            if (saved) {
+        let saved = null;
+        try { saved = localStorage.getItem('petSimProgress'); } catch(e) {}
+        if (!saved) saved = getCookie('petSimProgress');
+        if (saved) {
+            try {
                 const p = JSON.parse(saved);
                 if (p.relationship === undefined) p.relationship = 0;
                 if (!p.scenarioBest) p.scenarioBest = {};
                 if (!p.history) p.history = [];
                 if (!p.totalSimulations) p.totalSimulations = 0;
                 return p;
-            }
-        } catch(e) {}
+            } catch(e) {}
+        }
         return { history: [], scenarioBest: {}, totalSimulations: 0, relationship: 0 };
     }
 
     function saveProgress(progress) {
         try {
-            localStorage.setItem('petSimProgress', JSON.stringify(progress));
+            const data = JSON.stringify(progress);
+            localStorage.setItem('petSimProgress', data);
+            setCookie('petSimProgress', data, 365);
         } catch(e) {}
     }
 
@@ -4375,25 +4379,40 @@
         pushHistoryState({ page: 'scene', scenario: scenarioId });
     };
 
+    // ===== Cookie 辅助（localStorage 被清时恢复数据） =====
+    function getCookie(name) {
+        const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+        return match ? decodeURIComponent(match[2]) : null;
+    }
+    function setCookie(name, value, days) {
+        const expires = new Date(Date.now() + days * 864e5).toUTCString();
+        document.cookie = name + '=' + encodeURIComponent(value) + '; expires=' + expires + '; path=/';
+    }
+
     // ===================== 试用/密码系统 =====================
     const DEFAULT_PASSWORD = '214789';
     const DEFAULT_TRIAL_DAYS = 3;
 
     function loadSettings() {
-        try {
-            const raw = localStorage.getItem('petSimSettings');
-            if (raw) {
+        let raw = null;
+        try { raw = localStorage.getItem('petSimSettings'); } catch(e) {}
+        // localStorage 被清 → 从 Cookie 恢复
+        if (!raw) raw = getCookie('petSimSettings');
+        if (raw) {
+            try {
                 const s = JSON.parse(raw);
                 if (!s.password) s.password = DEFAULT_PASSWORD;
                 if (s.trialDays === undefined || s.trialDays === null) s.trialDays = DEFAULT_TRIAL_DAYS;
                 return s;
-            }
-        } catch(e) {}
+            } catch(e) {}
+        }
         return { password: DEFAULT_PASSWORD, trialDays: DEFAULT_TRIAL_DAYS };
     }
 
     function saveSettings(s) {
-        try { localStorage.setItem('petSimSettings', JSON.stringify(s)); } catch(e) {}
+        const data = JSON.stringify(s);
+        try { localStorage.setItem('petSimSettings', data); } catch(e) {}
+        setCookie('petSimSettings', data, 365);
     }
 
     function getTrialRemainingDays(s) {
@@ -4532,6 +4551,8 @@
         localStorage.removeItem('petSimSettings');
         localStorage.removeItem('petSimProgress');
         localStorage.removeItem('petSimGuide');
+        setCookie('petSimSettings', '', -1);
+        setCookie('petSimProgress', '', -1);
         location.reload();
     }
 
@@ -4593,7 +4614,7 @@
         } else {
             // 试用期内或永久使用 → 正常显示主界面
             showScenarioSelect();
-        }     
+        }
     })();
 </script>
 
